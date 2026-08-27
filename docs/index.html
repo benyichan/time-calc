@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>时间推算 · 日期时间加减，一秒出结果</title>
+<meta name="description" content="完全离线的日期时间推算 Android App：正推/反算、工作日、农历、法定节假日、周号。本地优先，无账号无广告。">
+<script>document.documentElement.classList.add('js');</script>
+<style>
+  :root{
+    --green:#2E9E76;--green-deep:#1F7A5B;--green-light:#E4F6EE;
+    --page:#F0FAF5;--ink:#2F463D;--ink-soft:#5F7A6C;--ink-faint:#9AB3A7;
+    --card:#FFFFFF;--gold:#E8A13C;--gold-bg:#FFF3E2;
+    --blue:#4A7FC0;--blue-bg:#E8F1FF;
+    --radius-s:12px;--radius-m:18px;--radius-l:24px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+    background:var(--page);color:var(--ink);
+    -webkit-font-smoothing:antialiased;overflow-x:hidden;
+  }
+  ::selection{background:var(--green);color:#fff}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1160px;margin:0 auto;padding:0 32px}
+
+  /* ===== 导航 ===== */
+  .nav{position:sticky;top:0;z-index:50;background:rgba(240,250,245,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid rgba(46,158,118,.12)}
+  .nav-inner{max-width:1160px;margin:0 auto;padding:14px 32px;display:flex;align-items:center;justify-content:space-between}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
+  .brand-mark{width:30px;height:30px;border-radius:9px;background:var(--green);display:grid;place-items:center;flex:none}
+  .nav-links{display:flex;gap:28px;font-size:14px;color:var(--ink-soft);align-items:center}
+  .nav-links a:hover{color:var(--green-deep)}
+  .nav-cta{padding:8px 18px;border-radius:10px;background:var(--green);color:#fff;font-weight:600;font-size:14px;transition:background .2s,transform .2s}
+  .nav-cta:hover{background:var(--green-deep);transform:translateY(-1px)}
+
+  /* ===== Hero ===== */
+  .hero{position:relative;padding:88px 0 110px;overflow:hidden}
+  .hero::before{content:"";position:absolute;right:-180px;top:-220px;width:640px;height:640px;border-radius:50%;background:var(--green-light);z-index:0}
+  .hero::after{content:"";position:absolute;left:-240px;bottom:-300px;width:520px;height:520px;border-radius:50%;background:var(--green-light);opacity:.65;z-index:0}
+  .hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:center}
+  .hero-eyebrow{display:inline-flex;align-items:center;gap:8px;background:var(--green-light);color:var(--green-deep);font-size:13px;font-weight:600;padding:7px 14px;border-radius:999px;margin-bottom:26px}
+  .hero-eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--green)}
+  .hero h1{font-size:64px;line-height:1.1;font-weight:900;letter-spacing:.02em;color:var(--ink);white-space:nowrap}
+  .hero h1 em{font-style:normal;color:var(--green)}
+  .hero-sub{margin-top:22px;font-size:21px;line-height:1.65;color:var(--ink-soft);font-weight:500;max-width:30em}
+  .hero-sub strong{color:var(--ink);font-weight:700}
+  .hero-btns{margin-top:36px;display:flex;gap:14px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:15px 28px;border-radius:14px;font-size:16px;font-weight:600;transition:transform .18s,box-shadow .18s,background .18s}
+  .btn-primary{background:var(--green);color:#fff;box-shadow:0 6px 18px rgba(46,158,118,.28)}
+  .btn-primary:hover{background:var(--green-deep);transform:translateY(-2px);box-shadow:0 10px 24px rgba(46,158,118,.32)}
+  .btn-ghost{background:#fff;color:var(--green-deep);border:1.5px solid rgba(46,158,118,.35)}
+  .btn-ghost:hover{border-color:var(--green);transform:translateY(-2px)}
+  .hero-notes{margin-top:26px;font-size:13.5px;color:var(--ink-faint);display:flex;gap:18px;flex-wrap:wrap}
+  .hero-notes span{display:inline-flex;align-items:center;gap:6px}
+
+  /* ===== 手机 mockup ===== */
+  .phones{position:relative;height:540px;transform-origin:center top}
+  .phone{position:absolute;width:266px;height:546px;background:#fff;border-radius:38px;border:1.5px solid rgba(47,70,61,.9);box-shadow:0 24px 60px rgba(31,122,91,.14);padding:22px 18px;overflow:hidden;top:50%;margin-top:-273px}
+  .phone-inner{display:flex;flex-direction:column;height:100%}
+  .phone-a{left:50%;margin-left:-133px;z-index:3}
+  .phone-b{left:calc(50% - 300px);top:calc(50% + 20px);z-index:1}
+  .phone-c{left:calc(50% + 34px);top:calc(50% + 20px);z-index:1}
+  .js .phone{animation:float 5.2s ease-in-out infinite}
+  .js .phone-b{animation-delay:-1.8s !important}
+  .js .phone-c{animation-delay:-3.4s !important}
+  @keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+
+  /* 手机内部元素 */
+  .p-tab{font-size:15px;font-weight:800;margin-bottom:10px;display:flex;gap:10px}
+  .p-tab span{color:var(--ink-faint);cursor:default}
+  .p-tab b{color:var(--green);border-bottom:2.5px solid var(--green);padding-bottom:3px}
+  .p-section{margin-bottom:12px}
+  .p-label{font-size:8.5px;font-weight:600;color:var(--ink-faint);margin-bottom:6px;letter-spacing:.06em}
+  .p-card{background:#fff;border:1.5px solid #EDF3EF;border-radius:14px;padding:14px 16px;margin-bottom:8px}
+  .p-big{font-size:24px;font-weight:800;color:var(--green-deep)}
+  .p-big-sub{font-size:12px;color:var(--ink-faint);margin-top:3px}
+  .p-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #F3F8F5}
+  .p-row:last-child{border-bottom:none}
+  .p-row-k{font-size:11px;color:var(--ink-soft)}
+  .p-row-v{font-size:11px;font-weight:600;color:var(--ink)}
+  .p-tag{display:inline-block;font-size:9px;padding:3px 8px;border-radius:999px;font-weight:600}
+  .p-tag-green{background:var(--green-light);color:var(--green-deep)}
+  .p-tag-gold{background:var(--gold-bg);color:var(--gold)}
+  .p-tag-blue{background:var(--blue-bg);color:var(--blue)}
+  .p-input{height:32px;border-radius:8px;background:var(--page);border:1.5px solid #EDF3EF;display:flex;align-items:center;padding:0 10px;font-size:11px;color:var(--ink-faint)}
+  .p-dir{display:flex;gap:6px;margin-top:6px}
+  .p-dir span{flex:1;text-align:center;padding:6px;border-radius:8px;font-size:10px;font-weight:600;background:var(--page);color:var(--ink-faint)}
+  .p-dir span.on{background:var(--green);color:#fff}
+  .p-tabbar{margin-top:auto;display:flex;justify-content:space-around;border-top:1px solid #EDF3EF;padding-top:10px;font-size:10px;color:var(--ink-faint)}
+  .p-tabbar b{color:var(--green);font-weight:700}
+  .p-week{display:flex;gap:6px;margin-top:6px;align-items:center}
+  .p-week span{font-size:9px;color:var(--ink-faint)}
+  .p-week b{font-size:10px;color:var(--blue);font-weight:700}
+
+  /* ===== 信任横条 ===== */
+  .strip{background:var(--green-light);border-top:1px solid rgba(46,158,118,.15);border-bottom:1px solid rgba(46,158,118,.15)}
+  .strip-inner{max-width:1160px;margin:0 auto;padding:18px 32px;display:flex;justify-content:center;gap:40px;flex-wrap:wrap;font-size:14px;font-weight:600;color:var(--green-deep)}
+
+  /* ===== 通用 section ===== */
+  section{padding:110px 0}
+  .sec-kicker{font-size:14px;font-weight:700;color:var(--green);letter-spacing:.18em;margin-bottom:16px}
+  .sec-title{font-size:44px;font-weight:900;line-height:1.2;letter-spacing:.01em}
+  .sec-lead{margin-top:18px;font-size:17px;line-height:1.75;color:var(--ink-soft);max-width:44em}
+
+  /* ===== 痛点 ===== */
+  .pains .q{font-size:46px;font-weight:900;line-height:1.3;padding:30px 0;border-bottom:2px solid rgba(46,158,118,.14);display:flex;align-items:baseline;gap:26px;flex-wrap:wrap}
+  .pains .q:first-of-type{border-top:2px solid rgba(46,158,118,.14)}
+  .pains .q small{font-size:17px;font-weight:500;color:var(--ink-faint);letter-spacing:0}
+  .pains .a{margin-top:34px;font-size:19px;color:var(--ink-soft);line-height:1.8;max-width:40em}
+  .pains .a strong{color:var(--green-deep)}
+
+  /* ===== 三个核心 ===== */
+  .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:56px}
+  .trio-card{background:var(--card);border-radius:var(--radius-m);padding:26px 26px 30px;border:1px solid rgba(46,158,118,.12);box-shadow:0 4px 20px rgba(31,122,91,.06);transition:transform .2s,box-shadow .2s}
+  .trio-card:hover{transform:translateY(-5px);box-shadow:0 14px 34px rgba(31,122,91,.12)}
+  .mini{height:128px;border-radius:var(--radius-s);background:var(--page);border:1px solid #EDF3EF;margin-bottom:20px;padding:14px;display:flex;flex-direction:column;justify-content:center;gap:8px;overflow:hidden}
+  .mini-chip{align-self:flex-start;font-size:11px;font-weight:600;background:#fff;border:1.5px solid #E3EFE8;border-radius:8px;padding:5px 10px;color:var(--ink-soft)}
+  .mini-chip b{color:var(--green-deep)}
+  .mini-chip.gold{color:var(--gold);border-color:#F3E2CC}
+  .mini-chip.blue{color:var(--blue);border-color:#D0DCEF}
+  .mini-line{display:flex;gap:8px;align-items:center;background:#fff;border:1.5px solid #E3EFE8;border-radius:9px;padding:8px 10px;font-size:11px;color:var(--ink-soft)}
+  .mini-dot{width:6px;height:6px;border-radius:50%;background:var(--green);flex:none}
+  .mini-barwrap{background:#fff;border:1.5px solid #E3EFE8;border-radius:10px;padding:10px 11px}
+  .mini-barlabel{display:flex;justify-content:space-between;font-size:10.5px;color:var(--ink-soft);margin-bottom:7px}
+  .mini-bar{height:7px;border-radius:99px;background:var(--green-light);position:relative;overflow:hidden}
+  .mini-bar i{position:absolute;left:8%;top:0;bottom:0;width:38%;background:var(--green);border-radius:99px}
+  .trio-card h3{font-size:22px;font-weight:800;margin-bottom:10px}
+  .trio-card p{font-size:14.5px;line-height:1.8;color:var(--ink-soft)}
+  .trio-card p b{color:var(--ink)}
+
+  /* ===== 功能网格 ===== */
+  .feat-head{display:flex;justify-content:space-between;align-items:flex-end;gap:40px;flex-wrap:wrap}
+  .grid8{margin-top:52px;display:grid;grid-template-columns:repeat(4,1fr);gap:20px}
+  .g-card{background:var(--card);border-radius:var(--radius-m);padding:24px 22px;border:1px solid rgba(46,158,118,.12);transition:transform .2s,border-color .2s}
+  .g-card:hover{transform:translateY(-4px);border-color:rgba(46,158,118,.4)}
+  .g-icon{width:44px;height:44px;border-radius:12px;background:var(--green-light);display:grid;place-items:center;margin-bottom:16px}
+  .g-icon.gold{background:var(--gold-bg)}
+  .g-icon.blue{background:var(--blue-bg)}
+  .g-card h4{font-size:16.5px;font-weight:800;margin-bottom:7px}
+  .g-card p{font-size:13px;line-height:1.7;color:var(--ink-soft)}
+
+  /* ===== 本地优先（深色） ===== */
+  .local-card{background:var(--green-deep);border-radius:var(--radius-l);padding:76px 72px;color:#fff;position:relative;overflow:hidden}
+  .local-card::before{content:"";position:absolute;right:-140px;top:-140px;width:420px;height:420px;border-radius:50%;background:rgba(255,255,255,.07)}
+  .local-card::after{content:"";position:absolute;left:38%;bottom:-190px;width:380px;height:380px;border-radius:50%;background:rgba(255,255,255,.05)}
+  .local-inner{position:relative;z-index:1}
+  .local-card h2{font-size:42px;font-weight:900;line-height:1.25;max-width:14em}
+  .local-card .sub{margin-top:16px;font-size:16.5px;line-height:1.8;color:rgba(255,255,255,.78);max-width:36em}
+  .local-points{margin-top:46px;display:grid;grid-template-columns:repeat(4,auto);gap:0 56px;justify-content:start}
+  .lp b{display:block;font-size:24px;font-weight:800;margin-bottom:8px}
+  .lp span{font-size:13.5px;color:rgba(255,255,255,.66);line-height:1.6;display:block;max-width:12em}
+
+  /* ===== CTA ===== */
+  .cta{text-align:center;padding:120px 0 90px}
+  .cta h2{font-size:52px;font-weight:900;line-height:1.2}
+  .cta p{margin-top:18px;font-size:17px;color:var(--ink-soft)}
+  .cta .hero-btns{justify-content:center}
+  .cta .motto{margin-top:56px;font-size:15px;color:var(--ink-faint);letter-spacing:.28em}
+  footer{border-top:1px solid rgba(46,158,118,.14);padding:26px 0;text-align:center;font-size:13px;color:var(--ink-faint)}
+  footer b{color:var(--green-deep);font-weight:700}
+
+  /* ===== reveal ===== */
+  .js [data-reveal]{opacity:0;transform:translateY(26px);transition:opacity .7s cubic-bezier(.22,.8,.3,1),transform .7s cubic-bezier(.22,.8,.3,1)}
+  .js [data-reveal].in{opacity:1;transform:none}
+  .js [data-reveal="1"]{transition-delay:.06s}
+  .js [data-reveal="2"]{transition-delay:.14s}
+  .js [data-reveal="3"]{transition-delay:.22s}
+  .js [data-reveal="4"]{transition-delay:.30s}
+
+  /* ===== 响应式 ===== */
+  @media (max-width:1080px){
+    .hero-grid{grid-template-columns:1fr}
+    .phones{height:auto;display:flex;gap:18px;justify-content:center;margin-top:20px}
+    .phone{position:relative;inset:auto;margin:0;transform:scale(.82)}
+    .phone-b,.phone-c{transform:scale(.76)}
+    .js .phone{animation:none}
+    .hero h1{font-size:56px}
+    .grid8{grid-template-columns:repeat(2,1fr)}
+    .trio{grid-template-columns:1fr}
+    .local-points{grid-template-columns:repeat(2,1fr);gap:28px 40px}
+    .local-card{padding:56px 36px}
+    .pains .q{font-size:34px}
+  }
+  @media (max-width:640px){
+    .wrap{padding:0 20px}
+    .hero{padding:56px 0 70px}
+    .hero h1{font-size:46px}
+    .sec-title{font-size:32px}
+    .cta h2{font-size:36px}
+    .phones{flex-direction:column;align-items:center}
+    .phone{transform:none}
+    .grid8{grid-template-columns:1fr}
+    .pains .q{font-size:27px}
+  }
+</style>
+</head>
+<body>
+
+<!-- 导航 -->
+<nav class="nav">
+  <div class="nav-inner">
+    <a class="brand" href="#top">
+      <span class="brand-mark">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      </span>
+      时间推算
+    </a>
+    <div class="nav-links">
+      <a href="#pains">为什么做它</a>
+      <a href="#core">核心功能</a>
+      <a href="#features">更多</a>
+      <a class="nav-cta" href="https://github.com/benyichan/time-calc" target="_blank" rel="noopener">GitHub 仓库</a>
+    </div>
+  </div>
+</nav>
+
+<!-- Hero -->
+<header class="hero" id="top">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <span class="hero-eyebrow"><span class="dot"></span>日期时间推算 · 本地优先 · 完全离线</span>
+      <h1>时间推算<br>日期时间加减<br><em>一秒出结果</em></h1>
+      <p class="hero-sub">正推、反算、工作日、农历、节假日。<strong>算清楚任何两个日期之间隔了多久</strong>——不用掰手指，不用打开日历慢慢数。</p>
+      <div class="hero-btns">
+        <a class="btn btn-primary" href="https://github.com/benyichan/time-calc" target="_blank" rel="noopener">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.6.5.5 5.7.5 12.1c0 5.1 3.3 9.5 7.9 11 .6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.6-3.9-1.6-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.2c0 .4.2.7.8.6 4.6-1.5 7.9-5.9 7.9-11C23.5 5.7 18.4.5 12 .5z"/></svg>
+          GitHub 仓库
+        </a>
+        <a class="btn btn-ghost" href="#core">看看它怎么算</a>
+      </div>
+      <div class="hero-notes">
+        <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2E9E76" stroke-width="2.5" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg>MIT 协议，代码全公开</span>
+        <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2E9E76" stroke-width="2.5" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg>无账号，装上就能用</span>
+        <span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#2E9E76" stroke-width="2.5" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg>数据只在你的手机里</span>
+      </div>
+    </div>
+
+    <!-- 三手机 mockup -->
+    <div class="phones" aria-hidden="true">
+      <!-- 左：反算 -->
+      <div class="phone phone-b">
+        <div class="phone-inner">
+          <div class="p-tab"><span>正推</span><b>反算</b></div>
+          <div class="p-section">
+            <div class="p-label">开始日期</div>
+            <div class="p-card"><span class="p-big" style="font-size:15px">2026年6月15日</span><div class="p-big-sub">星期一</div></div>
+          </div>
+          <div class="p-section">
+            <div class="p-label">结束日期</div>
+            <div class="p-card"><span class="p-big" style="font-size:15px">2026年8月27日</div></div>
+          </div>
+          <div class="p-section">
+            <div class="p-card" style="background:var(--green-light);border-color:rgba(46,158,118,.2)">
+              <div class="p-row"><span class="p-row-k">年</span><span class="p-row-v">0</span></div>
+              <div class="p-row"><span class="p-row-k">月</span><span class="p-row-v">2</span></div>
+              <div class="p-row"><span class="p-row-k">日</span><span class="p-row-v">12</span></div>
+              <div class="p-row"><span class="p-row-k">共</span><span class="p-row-v" style="color:var(--green-deep)">73 天</span></div>
+            </div>
+          </div>
+          <div class="p-tabbar"><span>正推</span><b>反算</b></div>
+        </div>
+      </div>
+      <!-- 中：正推 -->
+      <div class="phone phone-a">
+        <div class="phone-inner">
+          <div class="p-tab"><b>正推</b><span>反算</span></div>
+          <div class="p-section">
+            <div class="p-label">基准日期</div>
+            <div class="p-card"><span class="p-big" style="font-size:15px">2026年8月27日</span><div class="p-big-sub">星期四</div></div>
+          </div>
+          <div class="p-section">
+            <div class="p-label">天数</div>
+            <div class="p-input">100</div>
+            <div class="p-dir"><span class="on">自然日</span><span>工作日</span></div>
+            <div class="p-dir"><span class="on">之后</span><span>之前</span></div>
+          </div>
+          <div class="p-section">
+            <div class="p-card" style="background:var(--green-light);border-color:rgba(46,158,118,.2)">
+              <div class="p-big">2026年12月5日</div>
+              <div class="p-big-sub">星期五 · 农历十月十七 · 第49周</div>
+            </div>
+          </div>
+          <div class="p-tabbar"><b>正推</b><span>反算</span></div>
+        </div>
+      </div>
+      <!-- 右：工作日 -->
+      <div class="phone phone-c">
+        <div class="phone-inner">
+          <div class="p-tab"><b>正推</b><span>反算</span></div>
+          <div class="p-section">
+            <div class="p-label">基准日期</div>
+            <div class="p-card"><span class="p-big" style="font-size:15px">2026年6月15日</span><div class="p-big-sub">星期一</div></div>
+          </div>
+          <div class="p-section">
+            <div class="p-label">工作日数</div>
+            <div class="p-input">30</div>
+            <div class="p-dir"><span>自然日</span><span class="on">工作日</span></div>
+            <div class="p-dir"><span class="on">之后</span><span>之前</span></div>
+            <div style="margin-top:6px;font-size:9px;color:var(--ink-faint)">跳过周末与法定假日 · 含 6 个调休补班日</div>
+          </div>
+          <div class="p-section">
+            <div class="p-card" style="background:var(--gold-bg);border-color:rgba(232,161,60,.2)">
+              <div class="p-big" style="color:var(--gold)">2026年7月28日</div>
+              <div class="p-big-sub">星期二 · 跳过 12 天节假日</div>
+            </div>
+          </div>
+          <div class="p-tabbar"><b>正推</b><span>反算</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- 信任横条 -->
+<div class="strip">
+  <div class="strip-inner">
+    <span>完全离线</span>
+    <span>工作日智能</span>
+    <span>法定节假日</span>
+    <span>农历</span>
+    <span>无广告</span>
+  </div>
+</div>
+
+<!-- 痛点 -->
+<section class="pains" id="pains">
+  <div class="wrap">
+    <div class="sec-kicker" data-reveal>WHY</div>
+    <h2 class="sec-title" data-reveal>日期加减这件事，<br>看似简单实则烦人</h2>
+    <div style="margin-top:52px">
+      <div class="q" data-reveal>「这个项目什么时候到期？」<small>合同上写着 180 天，从今天算要翻日历一个个数</small></div>
+      <div class="q" data-reveal>「30 个工作日后是哪天？」<small>周末不算、国庆不算、调休补班要加上，手动算必出错</small></div>
+      <div class="q" data-reveal>「去年今天是星期几？」<small>日期差年份容易，但算星期总得查</small></div>
+    </div>
+    <p class="a" data-reveal>记性靠不住，日历也靠不住。时间推算把这三件事变成<strong>一个输入框</strong>：输入天数，选工作日或自然日，一秒出结果。正推反算都行。</p>
+  </div>
+</section>
+
+<!-- 三个核心 -->
+<section id="core" style="padding-top:20px">
+  <div class="wrap">
+    <div class="sec-kicker" data-reveal>CORE</div>
+    <h2 class="sec-title" data-reveal>正推、反算、工作日<br>三件事一次解决</h2>
+
+    <div class="trio">
+      <div class="trio-card" data-reveal="1">
+        <div class="mini">
+          <span class="mini-chip"><b>2026-08-27</b> + 100 天后</span>
+          <span class="mini-chip"><b>2026-12-05</b> 星期五</span>
+          <span class="mini-chip gold">农历十月十七 · 第49周</span>
+        </div>
+        <h3>日期正推</h3>
+        <p>选基准日期，输入天数，<b>自然日或工作日</b>，选之前或之后。结果自动带农历、星期、周号。</p>
+      </div>
+      <div class="trio-card" data-reveal="2">
+        <div class="mini">
+          <span class="mini-chip"><b>2026-06-15</b> → <b>2026-08-27</b></span>
+          <span class="mini-chip">0 年 2 月 12 日</span>
+          <span class="mini-chip blue">共 73 天 · 10 周余 3 天</span>
+        </div>
+        <h3>日期反算</h3>
+        <p>选两个日期，自动算出<b>年月日差、总天数、周数</b>。开始和结束谁在前都行。</p>
+      </div>
+      <div class="trio-card" data-reveal="3">
+        <div class="mini">
+          <span class="mini-chip"><b>2026-06-15</b> + 30 工作日</span>
+          <span class="mini-chip gold">跳过 12 天节假日</span>
+          <span class="mini-chip"><b>2026-07-28</b> 星期二</span>
+        </div>
+        <h3>工作日智能</h3>
+        <p>工作日自动跳过<b>周末 + 法定节假日</b>，调休补班日正确计入。内置 2026 年国务院假日安排。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 更多功能 -->
+<section id="features" style="padding-top:20px">
+  <div class="wrap">
+    <div class="feat-head">
+      <div>
+        <div class="sec-kicker" data-reveal>MORE</div>
+        <h2 class="sec-title" data-reveal>围绕日期推算，<br>该有的一个不少</h2>
+      </div>
+      <p class="sec-lead" data-reveal style="max-width:22em;margin-top:0">把日期加减这一件事做透，其余功能全部砍掉。</p>
+    </div>
+
+    <div class="grid8">
+      <div class="g-card" data-reveal="1">
+        <div class="g-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#2E9E76" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></div>
+        <h4>时间推算</h4>
+        <p>小时/分钟加减，跨天自动处理。23:30 加 40 分钟 = 00:10 +1天。</p>
+      </div>
+      <div class="g-card" data-reveal="2">
+        <div class="g-icon gold"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#E8A13C" stroke-width="2" stroke-linecap="round"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></div>
+        <h4>法定节假日</h4>
+        <p>内置 2026 年国务院假日安排，支持联网自动更新到最新。</p>
+      </div>
+      <div class="g-card" data-reveal="3">
+        <div class="g-icon blue"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#4A7FC0" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></div>
+        <h4>农历</h4>
+        <p>结果自动带农历日期展示，中国传统历法一目了然。</p>
+      </div>
+      <div class="g-card" data-reveal="4">
+        <div class="g-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#2E9E76" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></div>
+        <h4>周号</h4>
+        <p>ISO 标准周号和自然周号一键切换，适配不同工作场景。</p>
+      </div>
+      <div class="g-card" data-reveal="1">
+        <div class="g-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#2E9E76" stroke-width="2" stroke-linecap="round"><path d="M21 8 12 3 3 8v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/></svg></div>
+        <h4>链式计算</h4>
+        <p>推算结果一键「设为基准」，连续推算不用反复输入。</p>
+      </div>
+      <div class="g-card" data-reveal="2">
+        <div class="g-icon gold"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#E8A13C" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+        <h4>含本数</h4>
+        <p>「含本数」选项：1月1日 3天后含本数 = 1月3日。</p>
+      </div>
+      <div class="g-card" data-reveal="3">
+        <div class="g-icon blue"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#4A7FC0" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 2h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 22H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg></div>
+        <h4>最近10次推算</h4>
+        <p>自动记录历史，点击回填参数，改一改就能重算。</p>
+      </div>
+      <div class="g-card" data-reveal="4">
+        <div class="g-icon"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#2E9E76" stroke-width="2" stroke-linecap="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <h4>一键重置</h4>
+        <p>全部状态一键清空回默认，切换场景不用来回清。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 本地优先 -->
+<section style="padding-top:20px">
+  <div class="wrap">
+    <div class="local-card" data-reveal>
+      <div class="local-inner">
+        <h2>数据全在你手机里，<br>不经过任何服务器</h2>
+        <p class="sub">没有注册登录，没有云端同步，没有广告。你的推算记录只存在本机，永远属于你。</p>
+        <div class="local-points">
+          <div class="lp"><b>无账号</b><span>装上就能用，不用注册任何东西</span></div>
+          <div class="lp"><b>完全离线</b><span>节假日数据内置，离线也能用</span></div>
+          <div class="lp"><b>无广告</b><span>没有开屏、没有信息流、没有推送骚扰</span></div>
+          <div class="lp"><b>可联网</b><span>支持联网更新节假日到最新</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta">
+  <div class="wrap">
+    <h2 data-reveal>完全免费 · MIT 开源</h2>
+    <p data-reveal>代码全公开，欢迎 star、提 issue，或者直接拿去改。</p>
+    <div class="hero-btns" data-reveal>
+      <a class="btn btn-primary" href="https://github.com/benyichan/time-calc" target="_blank" rel="noopener">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.6.5.5 5.7.5 12.1c0 5.1 3.3 9.5 7.9 11 .6.1.8-.2.8-.6v-2c-3.2.7-3.9-1.6-3.9-1.6-.5-1.4-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.2c0 .4.2.7.8.6 4.6-1.5 7.9-5.9 7.9-11C23.5 5.7 18.4.5 12 .5z"/></svg>
+        去 GitHub 看看
+      </a>
+    </div>
+    <p class="motto" data-reveal>时 间 推 算 · 让 每 个 日 期 都 有 答 案</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <b>时间推算</b> · 日期时间加减，一秒出结果 ｜ Made with love by <b>@benyichan</b>
+  </div>
+</footer>
+
+<script>
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){
+      if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }
+    });
+  },{threshold:.12});
+  document.querySelectorAll('[data-reveal]').forEach(function(el){ io.observe(el); });
+</script>
+</body>
+</html>

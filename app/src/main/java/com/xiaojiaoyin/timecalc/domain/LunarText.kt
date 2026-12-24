@@ -20,9 +20,9 @@ object LunarText {
         val sx = lunar.yearShengXiao
         val month = lunar.monthInChinese
         val day = lunar.dayInChinese
-        val jieQi = lunar.jieQi
+        val jieQi: String? = lunar.jieQi
         val base = "农历 ${gz}${sx}年 ${month}月 ${day}"
-        if (jieQi == null) base else "$base · $jieQi"
+        if (jieQi.isNullOrEmpty()) base else "$base · $jieQi"
     } catch (_: Exception) {
         null
     }

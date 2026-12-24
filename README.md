@@ -8,7 +8,7 @@
 
 <br/>
 
-<img src="docs/index.html" alt="产品宣传图" width="0" height="0"/>
+**[📥 下载最新 APK](https://github.com/benyichan/time-calc/releases/latest)** —— 免编译直装
 
 <br/>
 
@@ -69,8 +69,7 @@ app/src/main/java/com/xiaojiaoyin/timecalc/
 ├── data/          # HolidayStore、HistoryStore、SharedPreferences
 ├── domain/        # DateCalc、WeekCalc、HolidayCalendar、CalcRecord、LunarText
 ├── ui/            # DateCalcScreen、TimeCalcScreen、Components、Theme
-├── MainActivity.kt
-└── TimeCalcApp.kt
+└── MainActivity.kt
 ```
 
 ---
